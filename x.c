@@ -59,6 +59,8 @@ static void zoom(const Arg *);
 static void zoomabs(const Arg *);
 static void zoomreset(const Arg *);
 static void ttysend(const Arg *);
+static void mousescroll(const Arg *);
+static void pagescroll(const Arg *);
 static void chgalpha(const Arg *);
 
 /* config.h for applying patches and the configuration. */
@@ -330,6 +332,25 @@ void
 ttysend(const Arg *arg)
 {
 	ttywrite(arg->s, strlen(arg->s), 1);
+}
+
+void
+mousescroll(const Arg *arg)
+{
+	if (!tscrollview(arg->i, 0))
+		ttywrite(arg->i > 0 ? "\031" : "\005", 1, 1);
+}
+
+void
+pagescroll(const Arg *arg)
+{
+	char *sequence;
+
+	if (tscrollview(arg->i, 1))
+		return;
+	sequence = kmap(arg->i > 0 ? XK_Prior : XK_Next, ShiftMask);
+	if (sequence)
+		ttywrite(sequence, strlen(sequence), 1);
 }
 
 int
