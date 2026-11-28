@@ -134,6 +134,7 @@ typedef struct {
 	XftFont *match;
 	FcFontSet *set;
 	FcPattern *pattern;
+	FcPattern *request;
 } Font;
 
 /* Drawing Context */
@@ -1000,6 +1001,8 @@ xloadfont(Font *f, FcPattern *pattern)
 
 	f->set = NULL;
 	f->pattern = configured;
+	if (!(f->request = FcPatternDuplicate(pattern)))
+		die("can't save font request\n");
 
 	f->ascent = f->match->ascent;
 	f->descent = f->match->descent;
@@ -1087,6 +1090,7 @@ xunloadfont(Font *f)
 {
 	XftFontClose(xw.dpy, f->match);
 	FcPatternDestroy(f->pattern);
+	FcPatternDestroy(f->request);
 	if (f->set)
 		FcFontSetDestroy(f->set);
 }
@@ -1365,17 +1369,21 @@ xmakeglyphfontspecs(XftGlyphFontSpec *specs, const Glyph *glyphs, int len, int x
 			 *
 			 * Xft and fontconfig are design failures.
 			 */
-			fcpattern = FcPatternDuplicate(font->pattern);
+			/* Apply Fontconfig rules once, with the missing glyph in the request. */
+			fcpattern = FcPatternDuplicate(font->request);
+			if (!fcpattern)
+				die("can't create fallback font request\n");
 			fccharset = FcCharSetCreate();
 
 			FcCharSetAddChar(fccharset, rune);
+			FcPatternDel(fcpattern, FC_CHARSET);
 			FcPatternAddCharSet(fcpattern, FC_CHARSET,
 					fccharset);
 			FcPatternAddBool(fcpattern, FC_SCALABLE, 1);
 
 			FcConfigSubstitute(0, fcpattern,
 					FcMatchPattern);
-			FcDefaultSubstitute(fcpattern);
+			XftDefaultSubstitute(xw.dpy, xw.scr, fcpattern);
 
 			fontpattern = FcFontSetMatch(0, fcsets, 1,
 					fcpattern, &fcres);
